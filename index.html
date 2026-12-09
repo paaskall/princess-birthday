@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="Selamat ulang tahun untuk Kalsarinda tersayang, hadiah spesial dari Honey Bee."
+    />
+    <title>Selamat Ulang Tahun, Kalsarinda</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Nunito:wght@400;600;700;800&family=Playfair+Display:ital,wght@0,500;0,700;1,500;1,700&display=swap"
+    />
+  </head>
+  <body style="background-color: #fff8f9; color: #3b232c;">
+    <div id="root"></div>
+    <script>
+      if (window.location.protocol === 'file:') {
+        document.getElementById('root').innerHTML =
+          '<main style="max-width:540px;margin:64px auto;padding:28px;border-radius:20px;background:#ffffff;border:2px solid #f7c6d6;font-family:sans-serif;line-height:1.6;">' +
+          '<h1 style="margin:0 0 10px;color:#b8295c;font-size:1.5rem;">Hadiah Ulang Tahun Kalsarinda Perlu Dijalankan via Server Lokal atau Vercel</h1>' +
+          '<p style="margin:0 0 12px;">Browser memblokir modul JavaScript jika file HTML dibuka langsung lewat <code>file://</code>.</p>' +
+          '<p style="margin:0;">Buka terminal di folder proyek lalu jalankan <code>npm run dev</code>, kemudian buka <strong>http://localhost:5173</strong> (atau buka lewat link Vercel).</p>' +
+          '</main>';
+      }
+    </script>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>
