@@ -38,6 +38,9 @@ export function PhotoboothStage() {
   const [uploadError, setUploadError] = useState('');
   const [uploadLoading, setUploadLoading] = useState(false);
   const [downloadStatus, setDownloadStatus] = useState('');
+  const [isExporting, setIsExporting] = useState(false);
+  const [exportedResult, setExportedResult] = useState(null); // { url, blob, fileName, width, height }
+  const exportedUrlRef = useRef(null);
 
   const videoRef = useRef(null);
   const streamRef = useRef(null);
@@ -96,8 +99,20 @@ export function PhotoboothStage() {
   useEffect(() => {
     return () => {
       stopCamera();
+      if (exportedUrlRef.current) {
+        URL.revokeObjectURL(exportedUrlRef.current);
+      }
     };
   }, []);
+
+  useEffect(() => {
+    if (!exportedResult) return undefined;
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') setExportedResult(null);
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
+  }, [exportedResult]);
 
   const startCamera = async (requestedFacing = facingMode) => {
     setCameraError('');
@@ -300,22 +315,99 @@ export function PhotoboothStage() {
     setDownloadStatus('');
   };
 
-  const handleDownloadPng = () => {
+  const canvasToPngBlob = (canvas) =>
+    new Promise((resolve, reject) => {
+      if (typeof canvas.toBlob === 'function') {
+        canvas.toBlob((blob) => {
+          if (blob) {
+            resolve(blob);
+          } else {
+            reject(new Error('Blob kosong'));
+          }
+        }, 'image/png');
+        return;
+      }
+      try {
+        const dataUrl = canvas.toDataURL('image/png');
+        const parts = dataUrl.split(',');
+        const binary = window.atob(parts[1]);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) {
+          bytes[i] = binary.charCodeAt(i);
+        }
+        resolve(new window.Blob([bytes], { type: 'image/png' }));
+      } catch (err) {
+        reject(err);
+      }
+    });
+
+  const handleDownloadPng = async () => {
     const canvas = previewCanvasRef.current;
-    if (!canvas || filledCount === 0) return;
+    if (!canvas || filledCount === 0 || isExporting) return;
+
+    setIsExporting(true);
+    setDownloadStatus('');
 
     try {
+      const blob = await canvasToPngBlob(canvas);
+      const fileName = `photobooth-indah-${templateId}-${layoutId}.png`;
+      const blobUrl = URL.createObjectURL(blob);
+
+      if (exportedUrlRef.current) {
+        URL.revokeObjectURL(exportedUrlRef.current);
+      }
+      exportedUrlRef.current = blobUrl;
+
+      // Trigger direct blob download (far more reliable on mobile than base64 data URLs)
       const link = document.createElement('a');
-      link.download = `photobooth-indah-${templateId}-${layoutId}.png`;
-      link.href = canvas.toDataURL('image/png');
+      link.download = fileName;
+      link.href = blobUrl;
+      link.rel = 'noopener';
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
-      setDownloadStatus('Hasil photobooth berhasil diunduh sebagai PNG!');
+
+      // Also open mobile-friendly Save Sheet (supports iOS Safari & WhatsApp/IG in-app browsers)
+      setExportedResult({
+        url: blobUrl,
+        blob,
+        fileName,
+        width: canvas.width,
+        height: canvas.height,
+      });
+      setDownloadStatus('Foto siap disimpan! Jika belum terunduh otomatis, simpan lewat pratinjau.');
     } catch {
-      setDownloadStatus('Gagal mengunduh gambar di browser ini.');
+      setDownloadStatus('Gagal menyiapkan gambar PNG di browser ini.');
+    } finally {
+      setIsExporting(false);
     }
   };
+
+  const handleNativeShare = async () => {
+    if (!exportedResult || typeof navigator === 'undefined' || !navigator.share) return;
+    try {
+      const file = new window.File([exportedResult.blob], exportedResult.fileName, {
+        type: 'image/png',
+      });
+      if (navigator.canShare && !navigator.canShare({ files: [file] })) {
+        setDownloadStatus('Tekan & tahan gambar di atas, lalu pilih Simpan ke Foto.');
+        return;
+      }
+      await navigator.share({
+        title: 'Photobooth Princess Indah',
+        text: 'Hasil photobooth ulang tahun Indah!',
+        files: [file],
+      });
+      setDownloadStatus('Berhasil membuka menu Simpan / Bagikan HP!');
+    } catch (err) {
+      if (err?.name !== 'AbortError') {
+        setDownloadStatus('Tekan & tahan gambar di atas lalu pilih Simpan ke Foto.');
+      }
+    }
+  };
+
+  const canUseNativeShare =
+    typeof navigator !== 'undefined' && typeof navigator.share === 'function';
 
   return (
     <section id="booth" className="story-room">
@@ -659,11 +751,13 @@ export function PhotoboothStage() {
                   type="button"
                   className="btn btn-primary booth-download-btn"
                   onClick={handleDownloadPng}
-                  disabled={filledCount === 0}
+                  disabled={filledCount === 0 || isExporting}
                 >
                   {filledCount === 0
                     ? 'Isi Minimal 1 Foto untuk Unduh'
-                    : 'Download Hasil Photobooth (PNG)'}
+                    : isExporting
+                      ? 'Menyiapkan Foto...'
+                      : 'Download / Simpan Foto (PNG)'}
                 </button>
 
                 {downloadStatus && (
@@ -676,6 +770,66 @@ export function PhotoboothStage() {
           </aside>
         </div>
       </div>
+
+      {/* Mobile-Friendly Save & Share Sheet (Works on iOS Safari, Android, & WhatsApp/IG Browsers) */}
+      {exportedResult && (
+        <div
+          className="lightbox-backdrop"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setExportedResult(null);
+          }}
+        >
+          <div
+            className="lightbox-dialog booth-save-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="booth-save-title"
+          >
+            <div className="lightbox-top">
+              <h2 id="booth-save-title" className="lightbox-title">
+                Hasil Photobooth Siap Disimpan
+              </h2>
+              <button
+                type="button"
+                className="btn btn-ghost"
+                onClick={() => setExportedResult(null)}
+              >
+                Tutup
+              </button>
+            </div>
+
+            <div className="booth-save-media">
+              <img
+                src={exportedResult.url}
+                alt="Hasil cetakan photobooth siap disimpan ke galeri"
+                width={exportedResult.width}
+                height={exportedResult.height}
+              />
+            </div>
+
+            <p className="booth-save-tip">
+              Di HP (iPhone / Safari / browser WhatsApp), kamu juga bisa{' '}
+              <strong>tekan & tahan gambar di atas</strong> lalu pilih{' '}
+              <strong>Simpan ke Foto / Download Gambar</strong>.
+            </p>
+
+            <div className="booth-save-actions">
+              {canUseNativeShare && (
+                <button type="button" className="btn btn-primary" onClick={handleNativeShare}>
+                  Simpan ke Galeri / Bagikan
+                </button>
+              )}
+              <a
+                href={exportedResult.url}
+                download={exportedResult.fileName}
+                className={`btn ${canUseNativeShare ? 'btn-secondary' : 'btn-primary'}`}
+              >
+                Unduh File PNG
+              </a>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

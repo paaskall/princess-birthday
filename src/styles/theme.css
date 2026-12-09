@@ -1936,6 +1936,48 @@ select:disabled,
   text-align: center;
 }
 
+.booth-save-dialog {
+  max-width: 500px;
+}
+
+.booth-save-media {
+  background: var(--paper-warm);
+  border: 1.5px solid var(--blush-ribbon);
+  border-radius: 14px;
+  padding: 12px;
+  margin-bottom: 14px;
+  display: flex;
+  justify-content: center;
+}
+
+.booth-save-media img {
+  width: auto;
+  max-width: 100%;
+  max-height: 52vh;
+  height: auto;
+  border-radius: 8px;
+  box-shadow: var(--shadow-polaroid);
+  -webkit-touch-callout: default;
+}
+
+.booth-save-tip {
+  margin: 0 0 16px;
+  font-size: 0.9rem;
+  color: var(--ink-plum);
+  text-align: center;
+}
+
+.booth-save-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+}
+
+.booth-save-actions .btn {
+  flex: 1 1 180px;
+}
+
 /* ==========================================================================
    CHAPTER 3: LOVE LETTER + INTERACTIVE SCRATCH-OFF FOIL CARD
    ========================================================================== */
